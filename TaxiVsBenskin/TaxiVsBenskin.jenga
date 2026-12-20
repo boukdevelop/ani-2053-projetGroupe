@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# =============================================================================
+# TaxiVsBenskin.jenga — Workspace autonome AN2-J04 « Le taxi contre le benskin »
+# 100 % indépendant de Nkentseu : déplaçable n'importe où.
+# Cible : Kali Linux Purple / Linux (X11 + OpenGL/GLX, clang++).
+# =============================================================================
+
+from Jenga import *
+from Jenga.GlobalToolchains import RegisterJengaGlobalToolchains
+
+with workspace("TaxiVsBenskin", location="."):
+    RegisterJengaGlobalToolchains()
+    configurations(["Debug", "Release"])
+
+    with project("TaxiVsBenskin"):
+        windowedapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+
+        files(["src/**.cpp"])
+        includedirs(["src"])
+
+        objdir("Build/Obj/%{cfg.buildcfg}-%{cfg.system}/%{prj.name}")
+        targetdir("Build/Bin/%{cfg.buildcfg}-%{cfg.system}/%{prj.name}")
+
+        with filter("system:Linux"):
+            usetoolchain("clang-native")
+            links(["X11", "GL", "pthread", "m"])
+
+        with filter("config:Debug"):
+            defines(["_DEBUG"])
+            optimize("Off")
+            symbols(True)
+
+        with filter("config:Release"):
+            defines(["NDEBUG"])
+            optimize("Speed")
+            symbols(False)
