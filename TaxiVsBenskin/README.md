@@ -29,7 +29,7 @@ jenga build --config Release --platform linux
 ```
 
 ## Contrôles locaux (1v1)
-- **Taxi (jaune, slot 0)** : `W/S/A/D` conduire · `Espace` frein · `E` réclamer client / accepter offre juste
+- **Taxi (jaune, slot 0)** : `Z/S/Q/D` conduire · `Espace` frein · `E` réclamer client / accepter offre juste
 - **Benskin (cyan, slot 1)** : `Flèches` conduire · `Shift droit` frein · `Entrée` réclamer client / accepter offre juste
 - **Global** : `R` réinitialiser · `Échap` quitter
 

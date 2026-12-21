@@ -2,12 +2,13 @@
 // main.cpp — Application autonome X11 + OpenGL/GLX pour AN2-J04
 // 100 % indépendante de Nkentseu (compilable sur Kali Linux Purple avec Jenga).
 // Contrôles :
-//   - Taxi (jaune, slot 0)    : W/S/A/D, Espace = frein, E = réclamer/négocier
+//   - Taxi (jaune, slot 0)    : Z/S/Q/D, Espace = frein, E = réclamer/négocier
 //   - Benskin (cyan, slot 1)  : Flèches, Shift droit = frein, Entrée = réclamer/négocier
 //   - Global                  : R = reset, Échap = quitter
 // Option headless : --selftest
 // =============================================================================
 
+#include "Render/BitmapFont.h"
 #include "Sim/Simulation.h"
 
 #include <GL/gl.h>
@@ -178,20 +179,239 @@ namespace {
 			}
 		}
 
-		// 5. Bandeau HUD en haut (temps restant + congestion + barres dépôt/score)
-		DrawFilledRect(0.0f, 0.0f, sim::kWorldWidth, 26.0f, 0.06f, 0.07f, 0.09f, 0.88f);
-		const float timeRatio = sim.RemainingTime() / sim.Rules().matchDurationSec;
-		DrawFilledRect(20.0f, 8.0f, 300.0f, 10.0f, 0.2f, 0.2f, 0.22f);
-		DrawFilledRect(20.0f, 8.0f, 300.0f * timeRatio, 10.0f, 0.35f, 0.85f, 0.45f);
+		// 5. Bandeau HUD en haut (temps restant + congestion + dépôt + scores live)
+		char buf[96];
+		DrawFilledRect(0.0f, 0.0f, sim::kWorldWidth, 48.0f, 0.06f, 0.07f, 0.09f, 0.90f);
 
-		DrawFilledRect(490.0f, 8.0f, 300.0f, 10.0f, 0.2f, 0.2f, 0.22f);
-		DrawFilledRect(490.0f, 8.0f, 300.0f * sim.GlobalCongestion(), 10.0f, 0.95f, 0.30f, 0.18f);
+		const float timeRatio = sim.RemainingTime() / sim.Rules().matchDurationSec;
+		std::snprintf(buf, sizeof(buf), "TEMPS %3.0FS", sim.RemainingTime());
+		render::DrawText(buf, 20.0f, 7.0f, 2.0f, 0.85f, 0.92f, 0.85f);
+		DrawFilledRect(20.0f, 28.0f, 220.0f, 10.0f, 0.2f, 0.2f, 0.22f);
+		DrawFilledRect(20.0f, 28.0f, 220.0f * timeRatio, 10.0f, 0.35f, 0.85f, 0.45f);
+
+		std::snprintf(buf, sizeof(buf), "BOUCHONS %2.0F%%", sim.GlobalCongestion() * 100.0f);
+		render::DrawText(buf, 290.0f, 7.0f, 2.0f, 1.0f, 0.72f, 0.58f);
+		DrawFilledRect(290.0f, 28.0f, 200.0f, 10.0f, 0.2f, 0.2f, 0.22f);
+		DrawFilledRect(290.0f, 28.0f, 200.0f * sim.GlobalCongestion(), 10.0f, 0.95f, 0.30f, 0.18f);
 
 		// Dépôt restant taxi (jaune)
 		const float depRatio = 1.0f - (static_cast<float>(sim.GetVehicle(0).depositRemaining) /
 									   static_cast<float>(sim.Rules().taxiInitialDeposit));
-		DrawFilledRect(960.0f, 8.0f, 300.0f, 10.0f, 0.2f, 0.2f, 0.22f);
-		DrawFilledRect(960.0f, 8.0f, 300.0f * (depRatio > 0.0f ? depRatio : 0.0f), 10.0f, 1.0f, 0.80f, 0.0f);
+		std::snprintf(buf, sizeof(buf), "DEPOT %d", sim.GetVehicle(0).depositRemaining);
+		render::DrawText(buf, 540.0f, 7.0f, 2.0f, 1.0f, 0.88f, 0.35f);
+		DrawFilledRect(540.0f, 28.0f, 200.0f, 10.0f, 0.2f, 0.2f, 0.22f);
+		DrawFilledRect(540.0f, 28.0f, 200.0f * (depRatio > 0.0f ? depRatio : 0.0f), 10.0f, 1.0f, 0.80f, 0.0f);
+
+		// Scores nets en direct
+		std::snprintf(buf, sizeof(buf), "TAXI : %d FCFA", sim.GetVehicle(0).NetScore());
+		render::DrawText(buf, 790.0f, 16.0f, 2.0f, 1.0f, 0.82f, 0.10f);
+		std::snprintf(buf, sizeof(buf), "BENSKIN : %d FCFA", sim.GetVehicle(1).NetScore());
+		render::DrawText(buf, 1025.0f, 16.0f, 2.0f, 0.15f, 0.85f, 1.0f);
+	}
+
+	void RenderPlayerScoreCard(const sim::Vehicle &v, float x, float y, float w, float h,
+							   const char *title, float tr, float tg, float tb) {
+		char line[96];
+		DrawFilledRect(x, y, w, h, 0.10f, 0.12f, 0.16f, 0.96f);
+		DrawLine(x, y, x + w, y, 3.0f, tr, tg, tb);
+		DrawLine(x, y + h, x + w, y + h, 2.0f, tr, tg, tb, 0.6f);
+		DrawLine(x, y, x, y + h, 2.0f, tr, tg, tb, 0.6f);
+		DrawLine(x + w, y, x + w, y + h, 2.0f, tr, tg, tb, 0.6f);
+
+		render::DrawTextCentered(title, x + w * 0.5f, y + 20.0f, 3.0f, tr, tg, tb);
+		DrawLine(x + 24.0f, y + 52.0f, x + w - 24.0f, y + 52.0f, 1.5f, tr, tg, tb, 0.4f);
+
+		float rowY = y + 72.0f;
+		const float rowStep = 34.0f;
+
+		std::snprintf(line, sizeof(line), "COURSES LIVREES : %u", v.tripsCompleted);
+		render::DrawText(line, x + 28.0f, rowY, 2.0f, 0.90f, 0.92f, 0.95f);
+		rowY += rowStep;
+
+		std::snprintf(line, sizeof(line), "RECETTE BRUTE   : %d FCFA", v.grossEarnings);
+		render::DrawText(line, x + 28.0f, rowY, 2.0f, 0.90f, 0.92f, 0.95f);
+		rowY += rowStep;
+
+		std::snprintf(line, sizeof(line), "POURBOIRES      : +%d FCFA", v.tips);
+		render::DrawText(line, x + 28.0f, rowY, 2.0f, 0.35f, 0.95f, 0.55f);
+		rowY += rowStep;
+
+		if (v.role == sim::VehicleRole::Taxi) {
+			std::snprintf(line, sizeof(line), "DEPOT RESTANT   : -%d FCFA", v.depositRemaining);
+			render::DrawText(line, x + 28.0f, rowY, 2.0f, 1.0f, 0.55f, 0.40f);
+		} else {
+			std::snprintf(line, sizeof(line), "ANNULATIONS     : %u", v.tripsCancelled);
+			render::DrawText(line, x + 28.0f, rowY, 2.0f, 1.0f, 0.60f, 0.45f);
+		}
+		rowY += rowStep;
+
+		std::snprintf(line, sizeof(line), "PENALITES       : -%d FCFA", v.penalties);
+		render::DrawText(line, x + 28.0f, rowY, 2.0f, 1.0f, 0.45f, 0.45f);
+
+		DrawLine(x + 24.0f, y + h - 66.0f, x + w - 24.0f, y + h - 66.0f, 2.0f, tr, tg, tb, 0.6f);
+		std::snprintf(line, sizeof(line), "SCORE NET : %d FCFA", v.NetScore());
+		render::DrawTextCentered(line, x + w * 0.5f, y + h - 46.0f, 2.6f, tr, tg, tb);
+	}
+
+	void RenderEndOfNightScreen(const sim::Simulation &sim) {
+		const float cx = sim::kWorldWidth * 0.5f;
+		// Voile sombre sur la ville
+		DrawFilledRect(0.0f, 0.0f, sim::kWorldWidth, sim::kWorldHeight, 0.03f, 0.04f, 0.06f, 0.80f);
+
+		// Panneau principal
+		const float pw = 960.0f;
+		const float ph = 520.0f;
+		const float px = cx - pw * 0.5f;
+		const float py = (sim::kWorldHeight - ph) * 0.5f;
+		DrawFilledRect(px, py, pw, ph, 0.07f, 0.09f, 0.12f, 0.96f);
+		DrawLine(px, py, px + pw, py, 3.0f, 0.95f, 0.80f, 0.20f);
+		DrawLine(px, py + ph, px + pw, py + ph, 2.0f, 0.95f, 0.80f, 0.20f, 0.6f);
+
+		render::DrawTextCentered("FIN DE SOIREE", cx, py + 28.0f, 4.5f, 1.0f, 0.88f, 0.25f);
+
+		const uint8_t winner = sim.WinnerSlot();
+		const char *winLabel = "EGALITE !";
+		float wr = 0.92f, wg = 0.92f, wb = 0.95f;
+		if (winner == 0) {
+			winLabel = "VAINQUEUR : TAXI";
+			wr = 1.0f; wg = 0.80f; wb = 0.10f;
+		} else if (winner == 1) {
+			winLabel = "VAINQUEUR : BENSKIN";
+			wr = 0.10f; wg = 0.85f; wb = 1.0f;
+		} else if (winner == 2) {
+			winLabel = "VAINQUEUR : TAXI 2";
+			wr = 1.0f; wg = 0.65f; wb = 0.10f;
+		}
+		render::DrawTextCentered(winLabel, cx, py + 84.0f, 3.2f, wr, wg, wb);
+
+		// Cartes détaillées par véhicule actif
+		const float cardW = 420.0f;
+		const float cardH = 310.0f;
+		const float cardY = py + 138.0f;
+		RenderPlayerScoreCard(sim.GetVehicle(0), cx - cardW - 22.0f, cardY, cardW, cardH,
+							  "TAXI (JAUNE)", 1.0f, 0.80f, 0.05f);
+		RenderPlayerScoreCard(sim.GetVehicle(1), cx + 22.0f, cardY, cardW, cardH,
+							  "BENSKIN (CYAN)", 0.10f, 0.82f, 1.0f);
+
+		render::DrawTextCentered("R : NOUVELLE SOIREE    ECHAP : QUITTER", cx, py + ph - 40.0f, 2.2f,
+								 0.78f, 0.84f, 0.90f);
+	}
+
+	struct UiRect {
+		float x, y, w, h;
+		bool Contains(float px, float py) const noexcept {
+			return px >= x && px <= x + w && py >= y && py <= y + h;
+		}
+	};
+
+	static constexpr UiRect kHelpBtnRect{1118.0f, 666.0f, 142.0f, 40.0f};
+	static constexpr UiRect kHelpCloseBtnRect{530.0f, 586.0f, 220.0f, 44.0f};
+
+	void DrawWarmButton(const UiRect &r, const char *label, bool hovered,
+						float br, float bg, float bb, float textScale = 2.0f) {
+		const float boost = hovered ? 0.14f : 0.0f;
+		// Ombre douce
+		DrawFilledRect(r.x + 3.0f, r.y + 4.0f, r.w, r.h, 0.04f, 0.03f, 0.02f, 0.45f);
+		// Fond chaleureux
+		DrawFilledRect(r.x, r.y, r.w, r.h,
+					   (br + boost > 1.0f ? 1.0f : br + boost),
+					   (bg + boost > 1.0f ? 1.0f : bg + boost),
+					   (bb + boost > 1.0f ? 1.0f : bb + boost), 0.96f);
+		// Reflet doré fin en haut
+		DrawFilledRect(r.x + 2.0f, r.y + 2.0f, r.w - 4.0f, 4.0f, 1.0f, 0.95f, 0.80f, hovered ? 0.55f : 0.28f);
+		// Contour
+		const float or_ = hovered ? 1.0f : 0.95f;
+		const float og = hovered ? 0.92f : 0.78f;
+		const float ob = hovered ? 0.65f : 0.35f;
+		DrawLine(r.x, r.y, r.x + r.w, r.y, 2.0f, or_, og, ob);
+		DrawLine(r.x, r.y + r.h, r.x + r.w, r.y + r.h, 2.0f, or_, og, ob);
+		DrawLine(r.x, r.y, r.x, r.y + r.h, 2.0f, or_, og, ob);
+		DrawLine(r.x + r.w, r.y, r.x + r.w, r.y + r.h, 2.0f, or_, og, ob);
+
+		const float textY = r.y + (r.h - 7.0f * textScale) * 0.5f;
+		render::DrawTextCentered(label, r.x + r.w * 0.5f, textY, textScale, 0.10f, 0.08f, 0.05f);
+	}
+
+	void RenderHelpOverlay(bool closeHovered) {
+		const float cx = sim::kWorldWidth * 0.5f;
+		// Voile chaud crépusculaire
+		DrawFilledRect(0.0f, 0.0f, sim::kWorldWidth, sim::kWorldHeight, 0.06f, 0.04f, 0.03f, 0.80f);
+
+		// Panneau principal (brun chocolat profond + liseré ambre/or)
+		const float pw = 980.0f;
+		const float ph = 568.0f;
+		const float px = cx - pw * 0.5f;
+		const float py = 78.0f;
+
+		// Ombre portée
+		DrawFilledRect(px + 8.0f, py + 10.0f, pw, ph, 0.02f, 0.01f, 0.01f, 0.55f);
+		// Fond principal
+		DrawFilledRect(px, py, pw, ph, 0.12f, 0.09f, 0.08f, 0.97f);
+		// Bandeau titre chaleureux
+		DrawFilledRect(px, py, pw, 86.0f, 0.19f, 0.13f, 0.09f, 1.0f);
+		DrawFilledRect(px, py + 84.0f, pw, 3.0f, 1.0f, 0.72f, 0.22f, 0.95f);
+
+		// Cadre doré
+		DrawLine(px, py, px + pw, py, 3.0f, 1.0f, 0.74f, 0.24f);
+		DrawLine(px, py + ph, px + pw, py + ph, 3.0f, 1.0f, 0.74f, 0.24f, 0.85f);
+		DrawLine(px, py, px, py + ph, 2.5f, 1.0f, 0.74f, 0.24f, 0.75f);
+		DrawLine(px + pw, py, px + pw, py + ph, 2.5f, 1.0f, 0.74f, 0.24f, 0.75f);
+
+		render::DrawTextCentered("BIENVENUE EN VILLE !", cx, py + 18.0f, 3.8f, 1.0f, 0.84f, 0.30f);
+		render::DrawTextCentered("GUIDE RAPIDE  -  LE TAXI CONTRE LE BENSKIN  (PAUSE)", cx, py + 56.0f, 1.8f, 0.95f, 0.86f, 0.72f);
+
+		// ── Deux cartes commandes (Taxi & Benskin) ────────────────────────────
+		const float cardW = 446.0f;
+		const float cardH = 226.0f;
+		const float cardY = py + 108.0f;
+		const float taxiX = cx - cardW - 18.0f;
+		const float motoX = cx + 18.0f;
+
+		// Carte Taxi (or/ambre)
+		DrawFilledRect(taxiX, cardY, cardW, cardH, 0.16f, 0.13f, 0.10f, 0.95f);
+		DrawFilledRect(taxiX, cardY, cardW, 38.0f, 0.95f, 0.72f, 0.12f, 0.95f);
+		render::DrawTextCentered("TAXI JAUNE  (SLOT 1)", taxiX + cardW * 0.5f, cardY + 11.0f, 2.2f, 0.12f, 0.08f, 0.03f);
+
+		float y = cardY + 52.0f;
+		render::DrawText("Z / S        : AVANCER / RECULER", taxiX + 20.0f, y, 1.8f, 0.98f, 0.93f, 0.82f); y += 26.0f;
+		render::DrawText("Q / D        : GAUCHE / DROITE", taxiX + 20.0f, y, 1.8f, 0.98f, 0.93f, 0.82f); y += 26.0f;
+		render::DrawText("ESPACE       : FREINER", taxiX + 20.0f, y, 1.8f, 0.98f, 0.93f, 0.82f); y += 26.0f;
+		render::DrawText("E            : PRENDRE / NEGOCIER", taxiX + 20.0f, y, 1.8f, 1.0f, 0.86f, 0.35f); y += 30.0f;
+		DrawLine(taxiX + 18.0f, y - 8.0f, taxiX + cardW - 18.0f, y - 8.0f, 1.5f, 1.0f, 0.75f, 0.25f, 0.4f);
+		render::DrawText("3 PASSAGERS MAX  |  BOUCHONS: -70%", taxiX + 20.0f, y + 2.0f, 1.65f, 0.95f, 0.80f, 0.58f); y += 24.0f;
+		render::DrawText("DEPOT A REMBOURSER : 2500 FCFA", taxiX + 20.0f, y + 2.0f, 1.65f, 1.0f, 0.68f, 0.48f);
+
+		// Carte Benskin (turquoise/cyan chaleureux)
+		DrawFilledRect(motoX, cardY, cardW, cardH, 0.12f, 0.14f, 0.15f, 0.95f);
+		DrawFilledRect(motoX, cardY, cardW, 38.0f, 0.16f, 0.78f, 0.90f, 0.95f);
+		render::DrawTextCentered("BENSKIN CYAN  (SLOT 2)", motoX + cardW * 0.5f, cardY + 11.0f, 2.2f, 0.05f, 0.12f, 0.14f);
+
+		y = cardY + 52.0f;
+		render::DrawText("HAUT / BAS   : AVANCER / RECULER", motoX + 20.0f, y, 1.8f, 0.90f, 0.97f, 0.98f); y += 26.0f;
+		render::DrawText("GAUCHE/DROITE: DIRIGER", motoX + 20.0f, y, 1.8f, 0.90f, 0.97f, 0.98f); y += 26.0f;
+		render::DrawText("SHIFT DROIT  : FREINER", motoX + 20.0f, y, 1.8f, 0.90f, 0.97f, 0.98f); y += 26.0f;
+		render::DrawText("ENTREE       : PRENDRE / NEGOCIER", motoX + 20.0f, y, 1.8f, 0.45f, 0.94f, 1.0f); y += 30.0f;
+		DrawLine(motoX + 18.0f, y - 8.0f, motoX + cardW - 18.0f, y - 8.0f, 1.5f, 0.20f, 0.80f, 0.92f, 0.4f);
+		render::DrawText("1 PASSAGER MAX   |  BOUCHONS: -25%", motoX + 20.0f, y + 2.0f, 1.65f, 0.72f, 0.92f, 0.95f); y += 24.0f;
+		render::DrawText("PEUR < 40 = POURBOIRE +20% !", motoX + 20.0f, y + 2.0f, 1.65f, 0.48f, 0.96f, 0.65f);
+
+		// ── Bloc Règles du jeu ────────────────────────────────────────────────
+		const float rulesY = cardY + cardH + 20.0f;
+		const float rulesW = cardW * 2.0f + 36.0f;
+		DrawFilledRect(taxiX, rulesY, rulesW, 134.0f, 0.16f, 0.12f, 0.10f, 0.92f);
+		DrawLine(taxiX, rulesY, taxiX + rulesW, rulesY, 2.0f, 1.0f, 0.70f, 0.28f, 0.65f);
+		render::DrawText("LES REGLES DE LA SOIREE (180 SECONDES) :", taxiX + 20.0f, rulesY + 12.0f, 1.9f, 1.0f, 0.84f, 0.34f);
+
+		float ry = rulesY + 40.0f;
+		render::DrawText("1. ARRETE-TOI PRES D'UN POINT VERT ET APPUIE SUR E / ENTREE.", taxiX + 20.0f, ry, 1.65f, 0.96f, 0.91f, 0.84f); ry += 22.0f;
+		render::DrawText("2. APPUIE UNE 2E FOIS POUR VALIDER LE PRIX ET EMBARQUER.", taxiX + 20.0f, ry, 1.65f, 0.96f, 0.91f, 0.84f); ry += 22.0f;
+		render::DrawText("3. DEPOSE LE CLIENT DANS L'ANNEAU DE TA COULEUR (A L'ARRET).", taxiX + 20.0f, ry, 1.65f, 0.96f, 0.91f, 0.84f); ry += 22.0f;
+		render::DrawText("4. MEME CLIENT ? LE PLUS PROCHE GAGNE. MEILLEURE RECETTE GAGNE !", taxiX + 20.0f, ry, 1.65f, 0.52f, 0.96f, 0.66f);
+
+		// Bouton de fermeture chaleureux
+		DrawWarmButton(kHelpCloseBtnRect, "C'EST PARTI !", closeHovered, 0.96f, 0.70f, 0.18f, 2.1f);
+		render::DrawText("R : NOUVELLE SOIREE", px + 36.0f, py + ph - 36.0f, 1.6f, 0.82f, 0.74f, 0.64f);
+		render::DrawText("H / F1 : AIDE   ECHAP : QUITTER", px + pw - 360.0f, py + ph - 36.0f, 1.6f, 0.82f, 0.74f, 0.64f);
 	}
 
 	int RunSelfTest() {
@@ -245,7 +465,8 @@ int main(int argc, char **argv) {
 	Colormap cmap = XCreateColormap(dpy, root, vi->visual, AllocNone);
 	XSetWindowAttributes swa{};
 	swa.colormap = cmap;
-	swa.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | StructureNotifyMask;
+	swa.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask |
+					 ButtonPressMask | PointerMotionMask | StructureNotifyMask;
 
 	const unsigned int winW = static_cast<unsigned int>(sim::kWorldWidth);
 	const unsigned int winH = static_cast<unsigned int>(sim::kWorldHeight);
@@ -268,12 +489,16 @@ int main(int argc, char **argv) {
 	SpawnInitialClients(sim);
 
 	std::printf("=== AN2-J04 : Le taxi contre le benskin ===\n");
-	std::printf("Taxi (jaune)   : W/S/A/D, Espace=frein, E=reclamer/negocier\n");
+	std::printf("Taxi (jaune)   : Z/S/Q/D, Espace=frein, E=reclamer/negocier\n");
 	std::printf("Benskin (cyan) : Fleches, ShiftDroit=frein, Entree=reclamer/negocier\n");
-	std::printf("R=reset, Echap=quitter\n");
+	std::printf("R=reset, H/F1=aide, Echap=quitter\n");
 
 	bool running = true;
-	bool w = false, s = false, a = false, d = false, space = false;
+	bool finishLogged = false;
+	bool showHelp = false;
+	bool hoverHelpBtn = false;
+	bool hoverCloseBtn = false;
+	bool z = false, s = false, q = false, d = false, space = false;
 	bool up = false, down = false, left = false, right = false, rshift = false;
 	int curW = static_cast<int>(winW);
 	int curH = static_cast<int>(winH);
@@ -291,15 +516,45 @@ int main(int argc, char **argv) {
 			} else if (ev.type == ConfigureNotify) {
 				curW = ev.xconfigure.width;
 				curH = ev.xconfigure.height;
+			} else if (ev.type == MotionNotify) {
+				const float mx = static_cast<float>(ev.xmotion.x) * (sim::kWorldWidth / static_cast<float>(curW > 0 ? curW : 1));
+				const float my = static_cast<float>(ev.xmotion.y) * (sim::kWorldHeight / static_cast<float>(curH > 0 ? curH : 1));
+				hoverHelpBtn = kHelpBtnRect.Contains(mx, my);
+				hoverCloseBtn = showHelp && kHelpCloseBtnRect.Contains(mx, my);
+			} else if (ev.type == ButtonPress && ev.xbutton.button == Button1) {
+				const float mx = static_cast<float>(ev.xbutton.x) * (sim::kWorldWidth / static_cast<float>(curW > 0 ? curW : 1));
+				const float my = static_cast<float>(ev.xbutton.y) * (sim::kWorldHeight / static_cast<float>(curH > 0 ? curH : 1));
+				if (kHelpBtnRect.Contains(mx, my)) {
+					showHelp = !showHelp;
+					lastTime = std::chrono::steady_clock::now();
+				} else if (showHelp && kHelpCloseBtnRect.Contains(mx, my)) {
+					showHelp = false;
+					lastTime = std::chrono::steady_clock::now();
+				}
 			} else if (ev.type == KeyPress || ev.type == KeyRelease) {
 				const bool pressed = (ev.type == KeyPress);
 				const KeySym ks = XLookupKeysym(&ev.xkey, 0);
 
 				switch (ks) {
-					case XK_Escape: if (pressed) running = false; break;
-					case XK_w: case XK_W: w = pressed; break;
+					case XK_Escape:
+						if (pressed) {
+							if (showHelp) {
+								showHelp = false;
+								lastTime = std::chrono::steady_clock::now();
+							} else {
+								running = false;
+							}
+						}
+						break;
+					case XK_h: case XK_H: case XK_F1:
+						if (pressed) {
+							showHelp = !showHelp;
+							lastTime = std::chrono::steady_clock::now();
+						}
+						break;
+					case XK_z: case XK_Z: z = pressed; break;
 					case XK_s: case XK_S: s = pressed; break;
-					case XK_a: case XK_A: a = pressed; break;
+					case XK_q: case XK_Q: q = pressed; break;
 					case XK_d: case XK_D: d = pressed; break;
 					case XK_space: space = pressed; break;
 					case XK_Up: up = pressed; break;
@@ -317,6 +572,7 @@ int main(int argc, char **argv) {
 						if (pressed) {
 							sim.Reset(0x2026u + sim.Tick(), false);
 							SpawnInitialClients(sim);
+							finishLogged = false;
 							std::printf("[Match] Reinitialise.\n");
 						}
 						break;
@@ -331,8 +587,8 @@ int main(int argc, char **argv) {
 		if (dt > 0.1f) dt = 0.1f;
 
 		sim::PlayerInput taxiIn;
-		taxiIn.throttle = (w ? 1.0f : 0.0f) + (s ? -1.0f : 0.0f);
-		taxiIn.steer = (d ? 1.0f : 0.0f) + (a ? -1.0f : 0.0f);
+		taxiIn.throttle = (z ? 1.0f : 0.0f) + (s ? -1.0f : 0.0f);
+		taxiIn.steer = (d ? 1.0f : 0.0f) + (q ? -1.0f : 0.0f);
 		taxiIn.brake = space;
 		sim.SetInput(0, taxiIn);
 
@@ -342,26 +598,28 @@ int main(int argc, char **argv) {
 		motoIn.brake = rshift;
 		sim.SetInput(1, motoIn);
 
-		accumulator += dt;
-		while (accumulator >= sim::kSimFixedDt) {
-			sim.Step(sim::kSimFixedDt);
-			accumulator -= sim::kSimFixedDt;
+		if (!showHelp) {
+			accumulator += dt;
+			while (accumulator >= sim::kSimFixedDt) {
+				sim.Step(sim::kSimFixedDt);
+				accumulator -= sim::kSimFixedDt;
 
-			for (uint32_t i = 0; i < sim.LastVerdictCount(); ++i) {
-				const auto &vd = sim.LastVerdicts()[i];
-				if (vd.approved) {
-					std::printf("[Arbiter] Client #%u attribue au slot %u (v%u)\n",
-								vd.clientId, vd.playerSlot, vd.stateVersion);
+				for (uint32_t i = 0; i < sim.LastVerdictCount(); ++i) {
+					const auto &vd = sim.LastVerdicts()[i];
+					if (vd.approved) {
+						std::printf("[Arbiter] Client #%u attribue au slot %u (v%u)\n",
+									vd.clientId, vd.playerSlot, vd.stateVersion);
+					}
 				}
-			}
-			for (uint32_t i = 0; i < sim.LastEventCount(); ++i) {
-				const auto &ev = sim.LastEvents()[i];
-				if (ev.kind == sim::TripEventKind::Delivered) {
-					std::printf("[Trip] Slot %u livre #%u : +%d (tip +%d) | Scores net -> Taxi=%d Benskin=%d\n",
-								ev.playerSlot, ev.clientId, ev.amount, ev.tip,
-								sim.GetVehicle(0).NetScore(), sim.GetVehicle(1).NetScore());
-				} else if (ev.kind == sim::TripEventKind::CancelledByFear) {
-					std::printf("[Fear] Client #%u annule dans le benskin (%d FCFA)\n", ev.clientId, ev.amount);
+				for (uint32_t i = 0; i < sim.LastEventCount(); ++i) {
+					const auto &ev = sim.LastEvents()[i];
+					if (ev.kind == sim::TripEventKind::Delivered) {
+						std::printf("[Trip] Slot %u livre #%u : +%d (tip +%d) | Scores net -> Taxi=%d Benskin=%d\n",
+									ev.playerSlot, ev.clientId, ev.amount, ev.tip,
+									sim.GetVehicle(0).NetScore(), sim.GetVehicle(1).NetScore());
+					} else if (ev.kind == sim::TripEventKind::CancelledByFear) {
+						std::printf("[Fear] Client #%u annule dans le benskin (%d FCFA)\n", ev.clientId, ev.amount);
+					}
 				}
 			}
 		}
@@ -375,6 +633,27 @@ int main(int argc, char **argv) {
 		glLoadIdentity();
 
 		RenderWorld(sim);
+		if (sim.IsFinished()) {
+			if (!finishLogged) {
+				finishLogged = true;
+				std::printf("=== FIN DE SOIREE ===\n");
+				std::printf("Taxi    : %d FCFA (courses=%u, brut=%d, tips=%d, depotRestant=%d, pen=%d)\n",
+							sim.GetVehicle(0).NetScore(), sim.GetVehicle(0).tripsCompleted,
+							sim.GetVehicle(0).grossEarnings, sim.GetVehicle(0).tips,
+							sim.GetVehicle(0).depositRemaining, sim.GetVehicle(0).penalties);
+				std::printf("Benskin : %d FCFA (courses=%u, brut=%d, tips=%d, annul=%u, pen=%d)\n",
+							sim.GetVehicle(1).NetScore(), sim.GetVehicle(1).tripsCompleted,
+							sim.GetVehicle(1).grossEarnings, sim.GetVehicle(1).tips,
+							sim.GetVehicle(1).tripsCancelled, sim.GetVehicle(1).penalties);
+			}
+			RenderEndOfNightScreen(sim);
+		}
+		if (showHelp) {
+			RenderHelpOverlay(hoverCloseBtn);
+		}
+		// Bouton d'aide permanent en bas à droite
+		DrawWarmButton(kHelpBtnRect, showHelp ? "FERMER" : "? AIDE", hoverHelpBtn,
+					   showHelp ? 0.92f : 0.98f, showHelp ? 0.42f : 0.72f, showHelp ? 0.28f : 0.20f, 2.0f);
 		glXSwapBuffers(dpy, win);
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(8));

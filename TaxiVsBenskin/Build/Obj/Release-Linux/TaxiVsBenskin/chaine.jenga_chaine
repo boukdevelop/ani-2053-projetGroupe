@@ -1,0 +1,1 @@
+{"compiler": "/usr/bin/clang++", "identity": "Debian clang version 21.1.8 (13)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib/llvm-21/bin", "name": "host-clang"}
